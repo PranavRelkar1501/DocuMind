@@ -1,6 +1,6 @@
 # DocuMind: pgvector Postgres, a one-shot migration job, and the API.
-# It reads the CMS over the shared `pvr-platform` network, so start the CMS first:
-#   (cd ../PVR_CMS && docker compose up -d --wait)
+# It reads the CMS over the shared `ops-platform` network, so start the CMS first:
+#   (cd ../OpsCMS && docker compose up -d --wait)
 #   cp .env.example .env && docker compose up -d --build --wait
 # API docs: http://127.0.0.1:8002/docs
 
@@ -55,7 +55,7 @@ services:
 
 networks:
   platform:
-    name: pvr-platform
+    name: ops-platform
     external: true  # created by the CMS stack
 
 volumes:

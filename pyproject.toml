@@ -1,7 +1,7 @@
 [project]
 name = "documind"
 version = "0.1.0"
-description = "RAG assistant: answers questions from the PVR CMS with cited sources"
+description = "RAG assistant: answers questions from the OpsCMS with cited sources"
 requires-python = ">=3.12"
 
 # Tooling configuration. The service runs as a container (see Dockerfile);

@@ -1,4 +1,4 @@
-"""DocumentSource over the PVR CMS REST API.
+"""DocumentSource over the OpsCMS REST API.
 
 Reads published content anonymously (the CMS only shows published items to
 anonymous callers), so DocuMind needs no CMS credentials and can never index

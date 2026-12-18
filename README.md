@@ -2,13 +2,13 @@
 
 Ask questions about your project docs and get answers that cite the exact
 sections they came from. DocuMind indexes the published content of the
-[PVR CMS](https://github.com/PranavRelkar1501/PVR_CMS), finds the relevant
+[OpsCMS](https://github.com/PranavRelkar1501/OpsCMS), finds the relevant
 passages with hybrid search, and has an LLM answer **only** from them, or
 say it doesn't know.
 
 ```
                     sync (admin)                       ask
-PVR CMS ──published──▶ chunk ─▶ embed ─▶ Postgres ◀── vector search ─┐
+OpsCMS ───published──▶ chunk ─▶ embed ─▶ Postgres ◀── vector search ─┐
  (REST)                (headings) (bge-small, │      + keyword search ├─▶ rank fusion ─▶ relevance gate ─▶ Gemini ─▶ answer + [1][2] citations
                                    local CPU) │                        │        (RRF)       (sim ≥ 0.55)    (free tier)
                                               └─ pgvector HNSW + full-text GIN ─┘                 │
@@ -31,10 +31,10 @@ rejection 0.80. How the threshold was picked, and the bug this eval caught:
 ## Run it
 
 Needs Docker with Compose, and the CMS running first (they share the
-`pvr-platform` network).
+`ops-platform` network).
 
 ```bash
-(cd ../PVR_CMS && docker compose up -d --wait)
+(cd ../OpsCMS && docker compose up -d --wait)
 cp .env.example .env          # set the secrets; optionally your free Gemini key
 docker compose up -d --build --wait
 curl -X POST localhost:8002/api/v1/sync -H "X-Admin-Key: <DOCUMIND_ADMIN_KEY>"
