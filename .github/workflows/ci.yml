@@ -78,7 +78,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install --require-hashes -r requirements-dev.txt
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .models
           key: fastembed-bge-small-en-v1.5
