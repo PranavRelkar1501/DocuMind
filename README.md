@@ -1,0 +1,80 @@
+# DocuMind
+
+Ask questions about your project docs and get answers that cite the exact
+sections they came from. DocuMind indexes the published content of the
+[PVR CMS](https://github.com/PranavRelkar1501/PVR_CMS), finds the relevant
+passages with hybrid search, and has an LLM answer **only** from them, or
+say it doesn't know.
+
+```
+                    sync (admin)                       ask
+PVR CMS ──published──▶ chunk ─▶ embed ─▶ Postgres ◀── vector search ─┐
+ (REST)                (headings) (bge-small, │      + keyword search ├─▶ rank fusion ─▶ relevance gate ─▶ Gemini ─▶ answer + [1][2] citations
+                                   local CPU) │                        │        (RRF)       (sim ≥ 0.55)    (free tier)
+                                              └─ pgvector HNSW + full-text GIN ─┘                 │
+                                                                                     nothing relevant → "I don't know" (no LLM call)
+```
+
+## Retrieval quality (measured, not guessed)
+
+`python -m evals.run_retrieval` indexes the AegisScale docs (14 documents,
+115 chunks) and asks 22 paraphrased questions plus 5 off-topic ones:
+
+| hit@1 | recall@5 | MRR | off-topic rejected |
+|---|---|---|---|
+| 0.91 | 1.00 | 0.94 | 0.80 |
+
+CI re-runs it on every pull request and fails below recall@5 0.90 or
+rejection 0.80. How the threshold was picked, and the bug this eval caught:
+[ADR-0003](docs/adr/0003-hybrid-search-and-relevance-gate.md).
+
+## Run it
+
+Needs Docker with Compose, and the CMS running first (they share the
+`pvr-platform` network).
+
+```bash
+(cd ../PVR_CMS && docker compose up -d --wait)
+cp .env.example .env          # set the secrets; optionally your free Gemini key
+docker compose up -d --build --wait
+curl -X POST localhost:8002/api/v1/sync -H "X-Admin-Key: <DOCUMIND_ADMIN_KEY>"
+curl "localhost:8002/api/v1/search?q=why+redpanda"
+curl -X POST localhost:8002/api/v1/ask -H 'content-type: application/json' \
+     -d '{"question": "Why does AegisScale use Redpanda instead of Kafka?"}'
+```
+
+To load your own docs into the CMS: `scripts/seed_cms.py --space <name> files...`.
+
+Get a free Gemini key at https://aistudio.google.com → Get API key, and set
+`DOCUMIND_GEMINI_API_KEY` in `.env`. Free-tier quotas are small and change, so
+search and sync never use it; only `/ask` does.
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| POST | `/api/v1/ask` | `{question, space?, sources?}` → answer, `answered`, citations, tokens, latency |
+| GET | `/api/v1/search?q=&space=&limit=` | retrieval only: free, shows what `/ask` would use |
+| POST | `/api/v1/sync` | `X-Admin-Key` required; re-indexes only changed documents |
+| GET | `/healthz`, `/readyz` | liveness, readiness |
+
+## Design
+
+Ports and adapters ([ADR-0001](docs/adr/0001-ports-and-adapters.md)): the
+LLM, embedder, document source and store are interfaces, so tests run with
+fakes (no key, no model, no quota) and switching Gemini for Claude is one
+adapter. All decisions with their alternatives: [docs/adr](docs/adr/README.md).
+
+## Develop
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
+docker compose up -d --wait db && docker compose exec db createdb -U documind documind_test
+.venv/bin/pytest                                  # 26 tests, real pgvector, fake models
+PYTHONPATH=src:. .venv/bin/python -m evals.run_retrieval --sweep
+```
+
+## Limitations
+
+Small eval set (may overfit the threshold), no reranker, no answer caching,
+no streaming, no answer-faithfulness eval yet, English only.
