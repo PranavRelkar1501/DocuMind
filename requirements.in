@@ -1,0 +1,10 @@
+# Runtime dependencies of the DocuMind image. Lock with scripts/lock.sh.
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+pydantic-settings
+pgvector
+httpx
+fastembed
