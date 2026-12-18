@@ -1,0 +1,57 @@
+# Retrieval eval set over evals/corpus (the AegisScale docs).
+# `relevant`: slugs that contain the answer; a hit on any of them counts.
+# Questions are paraphrased on purpose: copying a heading's words would only
+# test keyword matching.
+answerable:
+  - q: Why is the message broker Redpanda and not Apache Kafka?
+    relevant: [0001-redpanda-event-backbone]
+  - q: Which database stores the telemetry and forecasts, and why that one?
+    relevant: [0002-influxdb-time-series-store, architecture]
+  - q: What model does the predictor use and how is its confidence measured?
+    relevant: [0003-linear-forecast-model]
+  - q: How far into the future are capacity breaches predicted?
+    relevant: [readme, 0003-linear-forecast-model, architecture]
+  - q: Why is the code organised as ports and adapters?
+    relevant: [0004-ports-and-adapters]
+  - q: How does the system avoid flapping between scaling up and down?
+    relevant: [0005-scaling-policy]
+  - q: What happens when the memory leak is detected?
+    relevant: [0005-scaling-policy, readme]
+  - q: Where are secrets like the database token kept, and what if one is missing?
+    relevant: [0006-typed-configuration-and-secrets, readme]
+  - q: How are the Python dependencies pinned and verified?
+    relevant: [0007-supply-chain-and-runtime-hardening]
+  - q: Do the containers run as root?
+    relevant: [0007-supply-chain-and-runtime-hardening, readme]
+  - q: Which metrics are exported to Prometheus?
+    relevant: [0008-observability, demo, readme]
+  - q: How does the health check know the daemon is still making progress?
+    relevant: [0008-observability, architecture]
+  - q: What is the difference between the unit tests and the integration tests?
+    relevant: [0009-testing-strategy]
+  - q: Why did the dashboard stop querying the database directly?
+    relevant: [0011-dashboard-reads-through-the-api, 0010-dashboard-reads-influxdb-directly]
+  - q: How do I bring the whole stack up and shut it down again?
+    relevant: [demo, readme]
+  - q: What should I say in a short pitch of the project?
+    relevant: [demo]
+  - q: When does the flash sale traffic spike happen?
+    relevant: [readme]
+  - q: How do clients authenticate to the REST API?
+    relevant: [readme, architecture, 0006-typed-configuration-and-secrets]
+  - q: What are the known limitations and how would it scale in production?
+    relevant: [architecture]
+  - q: What fields does a telemetry message contain?
+    relevant: [readme, architecture]
+  - q: What happens to a scaling event that needs manual approval?
+    relevant: [architecture, 0005-scaling-policy]
+  - q: Which components make up the system and how do they talk to each other?
+    relevant: [architecture, readme]
+
+# Questions the corpus can't answer: the right result is nothing at all.
+unanswerable:
+  - What is the capital of Australia?
+  - Give me a recipe for chocolate cake.
+  - Who won the football world cup in 2022?
+  - Explain how photosynthesis works.
+  - What is the best laptop to buy for gaming?
