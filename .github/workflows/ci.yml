@@ -12,9 +12,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PGVECTOR_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
-
+# Job-level `env:` can't read the workflow `env` context, so the test database
+# URL is spelled out in each job (actionlint in the lint job checks this file).
 jobs:
   lint:
     name: Lint, format, types
@@ -30,6 +29,8 @@ jobs:
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy
+      - name: Workflow files (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
   test:
     name: Tests (pgvector)
@@ -46,8 +47,8 @@ jobs:
           --health-cmd "pg_isready -U documind" --health-interval 5s
           --health-timeout 3s --health-retries 10
     env:
-      DOCUMIND_TEST_DATABASE_URL: ${{ env.PGVECTOR_URL }}
-      DOCUMIND_DATABASE_URL: ${{ env.PGVECTOR_URL }}
+      DOCUMIND_TEST_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
+      DOCUMIND_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_ADMIN_KEY: ci-only-admin-key-0123456789abcdefghij
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +68,7 @@ jobs:
     needs: [test]
     services: *pgvector
     env:
-      DOCUMIND_EVAL_DATABASE_URL: ${{ env.PGVECTOR_URL }}
+      DOCUMIND_EVAL_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_EMBEDDING_CACHE_DIR: ${{ github.workspace }}/.models
       PYTHONPATH: src:.
     steps:
