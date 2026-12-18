@@ -19,7 +19,7 @@ jobs:
     name: Lint, format, types
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -51,7 +51,7 @@ jobs:
       DOCUMIND_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_ADMIN_KEY: ci-only-admin-key-0123456789abcdefghij
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -72,7 +72,7 @@ jobs:
       DOCUMIND_EMBEDDING_CACHE_DIR: ${{ github.workspace }}/.models
       PYTHONPATH: src:.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [lint, test]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t documind:ci .
       - name: Non-root, and the model works with no network
         run: |
