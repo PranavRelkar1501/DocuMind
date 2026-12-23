@@ -14,6 +14,7 @@ from documind.container import Container, build, make_engine
 from documind.domain.models import Hit
 from documind.ports import LLMUnavailable
 from documind.settings import get_settings
+from documind.telemetry import current_trace_id, setup_tracing
 
 log = logging.getLogger("documind")
 
@@ -118,13 +119,14 @@ def create_app(container_factory: Callable[[], Container] | None = None) -> Fast
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(err), headers) from None
         latency = int((time.perf_counter() - started) * 1000)
         log.info(
-            "ask answered=%s cached=%s sources=%d in=%d out=%d ms=%d",
+            "ask answered=%s cached=%s sources=%d in=%d out=%d ms=%d trace=%s",
             answer.answered,
             answer.cached,
             len(answer.citations),
             answer.usage.input_tokens,
             answer.usage.output_tokens,
             latency,
+            current_trace_id(),
         )
         return AskResponse(
             answer=answer.text,
@@ -179,4 +181,7 @@ def create_app(container_factory: Callable[[], Container] | None = None) -> Fast
 def app() -> FastAPI:
     """`uvicorn --factory documind.api:app`"""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    return create_app()
+    application = create_app()
+    if setup_tracing(application):
+        log.info("tracing: exporting spans over OTLP")
+    return application

@@ -10,6 +10,7 @@ from documind.ports import LLM, AnswerCache, ChunkStore, DocumentSource, Embedde
 from documind.services.ask import DEFAULT_MIN_SIMILARITY, Answerer, Retriever
 from documind.services.ingest import SyncReport, sync
 from documind.settings import Settings
+from documind.telemetry import tracer
 
 
 @dataclass
@@ -37,7 +38,11 @@ class Container:
         return Answerer(self.retriever, self.llm, self.cache, self.model)
 
     async def sync(self) -> SyncReport:
-        report = await sync(self.source, self.store, self.document_embedder, self.chunk_max_chars)
+        with tracer.start_as_current_span("sync") as span:
+            report = await sync(
+                self.source, self.store, self.document_embedder, self.chunk_max_chars
+            )
+            span.set_attributes({f"documind.sync.{k}": v for k, v in report.__dict__.items()})
         if self.cache and (report.added or report.updated or report.removed):
             await self.cache.bump_generation()  # answers from the old index are now stale
         return report
