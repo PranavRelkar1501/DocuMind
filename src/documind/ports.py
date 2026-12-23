@@ -60,3 +60,25 @@ class ChunkStore(Protocol):
     ) -> list[Hit]:
         """Full-text matches; each hit also carries its cosine similarity to `embedding`."""
         ...
+
+
+class AnswerCache(Protocol):
+    """Answers keyed by an opaque string. A cache, so every method may fail
+    quietly: the caller must work the same, only slower, without it."""
+
+    async def get(self, key: str) -> str | None: ...
+
+    async def put(self, key: str, value: str) -> None: ...
+
+    async def generation(self) -> int:
+        """Bumped whenever the index changes; part of every key, so a re-index
+        makes old answers unreachable without deleting anything."""
+        ...
+
+    async def bump_generation(self) -> None: ...
+
+
+class RateLimiter(Protocol):
+    async def hit(self, client: str) -> int | None:
+        """Count one request. None if allowed, else seconds until the next is."""
+        ...

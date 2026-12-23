@@ -33,10 +33,16 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
   test:
-    name: Tests (pgvector)
+    name: Tests (pgvector, Redis)
     runs-on: ubuntu-latest
-    services: &pgvector
-      postgres:
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+      postgres: &pgvector-postgres
         image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: documind
@@ -47,6 +53,7 @@ jobs:
           --health-cmd "pg_isready -U documind" --health-interval 5s
           --health-timeout 3s --health-retries 10
     env:
+      DOCUMIND_TEST_REDIS_URL: redis://localhost:6379/15
       DOCUMIND_TEST_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_ADMIN_KEY: ci-only-admin-key-0123456789abcdefghij
@@ -66,7 +73,8 @@ jobs:
     name: Retrieval eval (quality gate)
     runs-on: ubuntu-latest
     needs: [test]
-    services: *pgvector
+    services:
+      postgres: *pgvector-postgres
     env:
       DOCUMIND_EVAL_DATABASE_URL: postgresql+asyncpg://documind:ci-only@localhost:5432/documind_test
       DOCUMIND_EMBEDDING_CACHE_DIR: ${{ github.workspace }}/.models

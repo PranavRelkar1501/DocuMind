@@ -44,6 +44,7 @@ class AskResponse(BaseModel):
     input_tokens: int
     output_tokens: int
     latency_ms: int
+    cached: bool
 
 
 class SearchResponse(BaseModel):
@@ -95,10 +96,20 @@ def create_app(container_factory: Callable[[], Container] | None = None) -> Fast
     app = FastAPI(title="DocuMind", version="0.1.0", lifespan=lifespan)
 
     @app.post("/api/v1/ask", tags=["rag"])
-    async def ask(body: AskRequest, container: ContainerDep) -> AskResponse:
+    async def ask(body: AskRequest, request: Request, container: ContainerDep) -> AskResponse:
         answerer = container.answerer()
         if answerer is None:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No LLM configured")
+        if container.rate_limiter:
+            # Per client address. Behind a proxy this must be the forwarded
+            # address (uvicorn --proxy-headers), or every user shares one limit.
+            client = request.client.host if request.client else "unknown"
+            if retry_after := await container.rate_limiter.hit(client):
+                raise HTTPException(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    "Too many questions: slow down",
+                    {"Retry-After": str(retry_after)},
+                )
         started = time.perf_counter()
         try:
             answer = await answerer.ask(body.question, body.space, body.sources)
@@ -107,8 +118,9 @@ def create_app(container_factory: Callable[[], Container] | None = None) -> Fast
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(err), headers) from None
         latency = int((time.perf_counter() - started) * 1000)
         log.info(
-            "ask answered=%s sources=%d in=%d out=%d ms=%d",
+            "ask answered=%s cached=%s sources=%d in=%d out=%d ms=%d",
             answer.answered,
+            answer.cached,
             len(answer.citations),
             answer.usage.input_tokens,
             answer.usage.output_tokens,
@@ -121,6 +133,7 @@ def create_app(container_factory: Callable[[], Container] | None = None) -> Fast
             input_tokens=answer.usage.input_tokens,
             output_tokens=answer.usage.output_tokens,
             latency_ms=latency,
+            cached=answer.cached,
         )
 
     @app.get("/api/v1/search", tags=["rag"])

@@ -54,3 +54,4 @@ class Answer:
     citations: list[Hit] = field(default_factory=list)
     answered: bool = True  # False when retrieval found nothing relevant enough
     usage: Usage = field(default_factory=Usage)
+    cached: bool = False  # served from the answer cache: no LLM call this time

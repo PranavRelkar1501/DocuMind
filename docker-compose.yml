@@ -1,4 +1,4 @@
-# DocuMind: pgvector Postgres, a one-shot migration job, and the API.
+# DocuMind: pgvector Postgres, Redis (cache), a one-shot migration job, and the API.
 # It reads the CMS over the shared `ops-platform` network, so start the CMS first:
 #   (cd ../OpsCMS && docker compose up -d --wait)
 #   cp .env.example .env && docker compose up -d --build --wait
@@ -27,6 +27,21 @@ services:
     mem_limit: 256m
     restart: unless-stopped
 
+  # Answer cache and rate-limit counters: disposable, so no persistence.
+  # When full, Redis evicts the least recently used keys instead of erroring.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    <<: *hardening
+    mem_limit: 64m
+    restart: unless-stopped
+
   migrate:
     build: .
     command: ["alembic", "upgrade", "head"]
@@ -36,6 +51,7 @@ services:
       DOCUMIND_GEMINI_API_KEY: ${DOCUMIND_GEMINI_API_KEY:-}
       DOCUMIND_GEMINI_MODEL: ${DOCUMIND_GEMINI_MODEL:-gemini-flash-latest}
       DOCUMIND_CMS_URL: http://cms:8000
+      DOCUMIND_REDIS_URL: redis://redis:6379/0
     depends_on:
       db: {condition: service_healthy}
     <<: *hardening
@@ -49,6 +65,7 @@ services:
     networks: [default, platform]
     depends_on:
       migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
     <<: *hardening
     mem_limit: 768m  # the embedding model needs ~300 MB
     restart: unless-stopped
