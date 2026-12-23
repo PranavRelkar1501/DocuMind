@@ -2,6 +2,8 @@
 # It reads the CMS over the shared `ops-platform` network, so start the CMS first:
 #   (cd ../OpsCMS && docker compose up -d --wait)
 #   cp .env.example .env && docker compose up -d --build --wait
+# With tracing: set OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 in .env, then
+#   docker compose --profile observability up -d --build --wait
 # API docs: http://127.0.0.1:8002/docs
 
 x-hardening: &hardening
@@ -52,6 +54,9 @@ services:
       DOCUMIND_GEMINI_MODEL: ${DOCUMIND_GEMINI_MODEL:-gemini-flash-latest}
       DOCUMIND_CMS_URL: http://cms:8000
       DOCUMIND_REDIS_URL: redis://redis:6379/0
+      # Empty = tracing off. With the observability profile: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: documind
     depends_on:
       db: {condition: service_healthy}
     <<: *hardening
@@ -68,6 +73,17 @@ services:
       redis: {condition: service_healthy}
     <<: *hardening
     mem_limit: 768m  # the embedding model needs ~300 MB
+    restart: unless-stopped
+
+  # Trace viewer, only with: docker compose --profile observability up -d
+  # UI http://127.0.0.1:16686 · receives OTLP/HTTP on :4318. In-memory storage:
+  # traces are gone on restart, which is fine for development.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [observability]
+    ports: ["127.0.0.1:16686:16686"]
+    <<: *hardening
+    mem_limit: 256m
     restart: unless-stopped
 
 networks:
