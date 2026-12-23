@@ -7,3 +7,4 @@
 | [0003](0003-hybrid-search-and-relevance-gate.md) | Hybrid search, rank fusion, and one relevance gate tuned by evals |
 | [0004](0004-pgvector-in-postgres.md) | pgvector in Postgres instead of a dedicated vector database |
 | [0005](0005-gemini-free-tier-and-grounded-answers.md) | Gemini free tier, grounded prompt, citations, refusing early |
+| [0006](0006-redis-answer-cache-and-rate-limit.md) | Redis answer cache with generation keys, fixed-window rate limit, fail open |

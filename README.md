@@ -49,11 +49,18 @@ Get a free Gemini key at https://aistudio.google.com → Get API key, and set
 `DOCUMIND_GEMINI_API_KEY` in `.env`. Free-tier quotas are small and change, so
 search and sync never use it; only `/ask` does.
 
+**Redis** (started by Compose) caches answers and rate-limits `/ask`
+(default 10 per minute per client, `429` with `Retry-After` above that).
+Asking the same question again returns `"cached": true` with no LLM call;
+any sync that changes the index invalidates every cached answer at once.
+If Redis is down, `/ask` keeps working without cache or limit
+([ADR-0006](docs/adr/0006-redis-answer-cache-and-rate-limit.md)).
+
 ## API
 
 | Method | Path | |
 |---|---|---|
-| POST | `/api/v1/ask` | `{question, space?, sources?}` → answer, `answered`, citations, tokens, latency |
+| POST | `/api/v1/ask` | `{question, space?, sources?}` → answer, `answered`, `cached`, citations, tokens, latency; `429` when rate-limited |
 | GET | `/api/v1/search?q=&space=&limit=` | retrieval only: free, shows what `/ask` would use |
 | POST | `/api/v1/sync` | `X-Admin-Key` required; re-indexes only changed documents |
 | GET | `/healthz`, `/readyz` | liveness, readiness |
@@ -69,12 +76,13 @@ adapter. All decisions with their alternatives: [docs/adr](docs/adr/README.md).
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
-docker compose up -d --wait db && docker compose exec db createdb -U documind documind_test
-.venv/bin/pytest                                  # 26 tests, real pgvector, fake models
+docker compose up -d --wait db redis && docker compose exec db createdb -U documind documind_test
+docker run -d -p 127.0.0.1:56379:6379 redis:7-alpine   # or point DOCUMIND_TEST_REDIS_URL at one
+.venv/bin/pytest                                  # 34 tests, real pgvector and Redis, fake models
 PYTHONPATH=src:. .venv/bin/python -m evals.run_retrieval --sweep
 ```
 
 ## Limitations
 
-Small eval set (may overfit the threshold), no reranker, no answer caching,
-no streaming, no answer-faithfulness eval yet, English only.
+Small eval set (may overfit the threshold), no reranker, exact-match caching only
+(a paraphrase is a cache miss), no streaming, no answer-faithfulness eval yet, English only.
