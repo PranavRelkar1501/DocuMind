@@ -56,6 +56,14 @@ any sync that changes the index invalidates every cached answer at once.
 If Redis is down, `/ask` keeps working without cache or limit
 ([ADR-0006](docs/adr/0006-redis-answer-cache-and-rate-limit.md)).
 
+**Tracing** (OpenTelemetry): every `/ask` is one trace, with each step
+timed (cache lookup, embedding, vector search, keyword search, the LLM
+call) and tagged with hits, similarity, cache hit and token counts. Set
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` in `.env`, then
+`docker compose --profile observability up -d` and open
+http://127.0.0.1:16686. Any OTLP backend works
+([ADR-0007](docs/adr/0007-opentelemetry-tracing.md)).
+
 ## API
 
 | Method | Path | |
@@ -78,7 +86,7 @@ adapter. All decisions with their alternatives: [docs/adr](docs/adr/README.md).
 python3.12 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
 docker compose up -d --wait db redis && docker compose exec db createdb -U documind documind_test
 docker run -d -p 127.0.0.1:56379:6379 redis:7-alpine   # or point DOCUMIND_TEST_REDIS_URL at one
-.venv/bin/pytest                                  # 34 tests, real pgvector and Redis, fake models
+.venv/bin/pytest                                  # 39 tests, real pgvector and Redis, fake models
 PYTHONPATH=src:. .venv/bin/python -m evals.run_retrieval --sweep
 ```
 
