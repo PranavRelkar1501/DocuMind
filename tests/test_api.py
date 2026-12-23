@@ -10,7 +10,7 @@ from documind.api import create_app
 from documind.container import Container
 from documind.ports import LLMUnavailable
 from tests.conftest import CORPUS
-from tests.fakes import FakeLLM, FakeSource, HashEmbedder
+from tests.fakes import FakeCache, FakeLimiter, FakeLLM, FakeSource, HashEmbedder
 
 ADMIN = {"X-Admin-Key": "k" * 32}
 
@@ -81,3 +81,16 @@ async def test_ask_without_an_llm_configured(client: AsyncClient, container: Con
     container.llm = None
     response = await client.post("/api/v1/ask", json={"question": "anything at all"})
     assert response.status_code == 503
+
+
+async def test_ask_is_rate_limited_per_client(client: AsyncClient, container: Container) -> None:
+    await client.post("/api/v1/sync", headers=ADMIN)
+    container.rate_limiter = FakeLimiter(limit=2)
+    container.cache = FakeCache()
+    question = {"question": "daemon scale out CPU"}
+    first = await client.post("/api/v1/ask", json=question)
+    second = await client.post("/api/v1/ask", json=question)
+    assert (first.json()["cached"], second.json()["cached"]) == (False, True)
+    third = await client.post("/api/v1/ask", json=question)
+    assert third.status_code == 429
+    assert third.headers["retry-after"] == "30"

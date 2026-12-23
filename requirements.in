@@ -7,4 +7,5 @@ alembic
 pydantic-settings
 pgvector
 httpx
+redis
 fastembed

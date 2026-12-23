@@ -53,3 +53,36 @@ class FakeSource:
     async def published(self) -> AsyncIterator[SourceDocument]:
         for document in self.documents:
             yield document
+
+
+class FakeCache:
+    """Dict-backed AnswerCache. `down=True` behaves like the Redis adapter
+    when Redis is unreachable: misses, ignored writes, generation -1."""
+
+    def __init__(self) -> None:
+        self.data: dict[str, str] = {}
+        self.gen = 0
+        self.down = False
+
+    async def get(self, key: str) -> str | None:
+        return None if self.down else self.data.get(key)
+
+    async def put(self, key: str, value: str) -> None:
+        if not self.down:
+            self.data[key] = value
+
+    async def generation(self) -> int:
+        return -1 if self.down else self.gen
+
+    async def bump_generation(self) -> None:
+        self.gen += 1
+
+
+class FakeLimiter:
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.counts: dict[str, int] = {}
+
+    async def hit(self, client: str) -> int | None:
+        self.counts[client] = self.counts.get(client, 0) + 1
+        return None if self.counts[client] <= self.limit else 30

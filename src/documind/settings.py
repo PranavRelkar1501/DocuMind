@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-flash-latest"
 
+    # Optional. With it: an answer cache (saves LLM quota) and a per-client
+    # rate limit on /ask. Without it, or if Redis goes down, /ask still works.
+    redis_url: str | None = None
+    answer_cache_ttl_s: int = Field(default=86_400, ge=60)
+    ask_rate_limit_per_minute: int = Field(default=10, ge=1, le=1000)
+
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_cache_dir: str | None = None
     chunk_max_chars: int = Field(default=1200, ge=200, le=4000)
