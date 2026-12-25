@@ -1331,7 +1331,7 @@ opentelemetry-api==1.46.2 \
     #   opentelemetry-instrumentation-httpx
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-exporter-http-transport==0.67b2 \
+opentelemetry-exporter-http-transport[requests]==0.67b2 \
     --hash=sha256:028d48b43a204239f703361310256562f93632de60123f11c349c65376b74f99 \
     --hash=sha256:4760070e15a3ae62ecbd82f3ac0534237330afb88972935c271ddae44a762564
     # via
@@ -1904,7 +1904,7 @@ ruff==0.17.8 \
     --hash=sha256:e38042321446dd24bd5204cab6aac498f01565ee4710d84c0ffaa1bc092a8a24 \
     --hash=sha256:fa99ad7d33d49ef792889959f9916ca37cf4ad87f5b796a36ab0dbd3c31c1e40
     # via -r requirements-dev.in
-sqlalchemy==2.1.10 \
+sqlalchemy[asyncio]==2.1.10 \
     --hash=sha256:00be316a58033765b73b1a863275a973c14c21e0ea0800cca0c7e82f5ef4132c \
     --hash=sha256:00e8ad332db1bee2f77141aade7a216355359e78707cbfec50b57de0235a35ea \
     --hash=sha256:03096bcc6a05bb25b34ff6f8c33eb2a6289b613761845f5ee7b3e6e80eac901f \
@@ -2029,9 +2029,9 @@ truststore==0.10.5 \
     #   -c requirements.txt
     #   httpcore2
     #   httpx2
-types-pyyaml==6.0.12.20261217 \
-    --hash=sha256:046572601c2bbc19561b8dbc9f9c1fdc3e8c560230f9b36f10c1dcc00e50731d \
-    --hash=sha256:34474947c7dde601b2afef65857add97b9abd5a3f22b84b57202aa5449db892f
+types-pyyaml==6.0.12.20261220 \
+    --hash=sha256:3b04312cb013424b07765f8ab386cd26b5e2b7f22026afe2ea74e3992726067e \
+    --hash=sha256:d64bf06d1c034cfbf3c9abebefdb3df3432511e21703a2225322b1d7f973feee
     # via -r requirements-dev.in
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
@@ -2069,7 +2069,7 @@ urllib3==2.8.1 \
     # via
     #   -c requirements.txt
     #   requests
-uvicorn==0.58.0 \
+uvicorn[standard]==0.58.0 \
     --hash=sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e \
     --hash=sha256:fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f
     # via
