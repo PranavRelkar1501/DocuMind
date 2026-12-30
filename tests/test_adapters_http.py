@@ -11,8 +11,13 @@ from documind.adapters.gemini import GeminiLLM
 from documind.ports import LLMUnavailable
 
 
+async def _no_sleep(_: float) -> None:
+    return None
+
+
 def _gemini(handler: httpx.MockTransport) -> GeminiLLM:
-    return GeminiLLM("secret-key", "gemini-test", httpx.AsyncClient(transport=handler))
+    client = httpx.AsyncClient(transport=handler)
+    return GeminiLLM("secret-key", "gemini-test", client, sleep=_no_sleep)
 
 
 async def test_gemini_request_and_parsing() -> None:
@@ -72,6 +77,55 @@ async def test_gemini_network_error_is_unavailable() -> None:
 
     with pytest.raises(LLMUnavailable):
         await _gemini(httpx.MockTransport(fail)).generate("s", "p")
+
+
+_OK = {
+    "candidates": [{"content": {"parts": [{"text": "Answer [1]."}]}}],
+    "usageMetadata": {"promptTokenCount": 3, "candidatesTokenCount": 2},
+}
+
+
+def _flaky(*failures: httpx.Response | Exception) -> tuple[GeminiLLM, list[float]]:
+    queue, waits = list(failures), []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if queue:
+            failure = queue.pop(0)
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        return httpx.Response(200, json=_OK)
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    return GeminiLLM("k", "m", client, sleep=sleep), waits
+
+
+async def test_one_transient_failure_is_retried() -> None:
+    llm, waits = _flaky(httpx.ReadTimeout("slow"))
+    text, _ = await llm.generate("s", "p")
+    assert text == "Answer [1]."
+    assert len(waits) == 1
+
+
+async def test_retry_is_bounded_for_a_waiting_caller() -> None:
+    llm, waits = _flaky(httpx.Response(503), httpx.Response(503))
+    with pytest.raises(LLMUnavailable):
+        await llm.generate("s", "p")
+    assert len(waits) == 1  # two attempts in all
+
+
+async def test_daily_quota_delay_is_read_from_the_body_and_passed_on() -> None:
+    # What Google sends for the free tier's daily limit: no header, the delay
+    # in the body. DocuMind gives it to the client as Retry-After, unretried.
+    body = {"error": {"code": 429, "details": [{"retryDelay": "68896s"}]}}
+    llm, waits = _flaky(httpx.Response(429, json=body))
+    with pytest.raises(LLMUnavailable) as caught:
+        await llm.generate("s", "p")
+    assert caught.value.retry_after == 68896
+    assert waits == []
 
 
 async def test_cms_source_follows_cursors_across_spaces() -> None:

@@ -55,3 +55,14 @@ unanswerable:
   - Who won the football world cup in 2022?
   - Explain how photosynthesis works.
   - What is the best laptop to buy for gaming?
+
+# Traps: in-domain questions the docs do NOT answer, worded to pull in
+# near-misses (Redis and PostgreSQL appear only as rejected alternatives,
+# Kubernetes only as future work). Retrieval may find something; a faithful
+# answer still says it doesn't know. Used by run_answers.py only.
+traps:
+  - What Redis eviction policy does AegisScale use?
+  - Which AWS region is AegisScale deployed in?
+  - What uptime SLA does AegisScale promise its users?
+  - How many Kubernetes nodes does the production cluster run?
+  - What PostgreSQL connection pool size does the daemon use?
