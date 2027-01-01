@@ -22,11 +22,30 @@ OpsCMS ───published──▶ chunk ─▶ embed ─▶ Postgres ◀── 
 
 | hit@1 | recall@5 | MRR | off-topic rejected |
 |---|---|---|---|
-| 0.91 | 1.00 | 0.94 | 0.80 |
+| 0.86-0.91 | 1.00 | 0.91-0.94 | 0.80 |
 
-CI re-runs it on every pull request and fails below recall@5 0.90 or
+hit@1 and MRR vary between runs (one question flips between rank 1 and 2:
+HNSW search is approximate), which is why CI gates only the stable two: it
+re-runs the eval on every pull request and fails below recall@5 0.90 or
 rejection 0.80. How the threshold was picked, and the bug this eval caught:
 [ADR-0003](docs/adr/0003-hybrid-search-and-relevance-gate.md).
+
+## Answer quality (live, Gemini)
+
+`python -m evals.run_answers` asks through the real `/ask` path and grades
+every answer with exact checks, no LLM judge
+([ADR-0008](docs/adr/0008-answer-faithfulness-eval.md)): answered, cites the
+right document, every sentence cited, no invented citations, every number
+found in a cited source; and refuses off-topic questions and **traps**
+(in-domain questions the docs don't answer, worded to pull in near-misses).
+
+| answered + right source + fully cited + grounded | off-topic refused | traps refused |
+|---|---|---|
+| 10/10 | 5/5 | 5/5 |
+
+The traps all passed the relevance gate: the model's refusal is the only
+defence there, which is why this eval exists. First reading on
+gemini-3-flash-preview; the free tier's 20 requests a day spread it over days.
 
 ## Run it
 
@@ -93,4 +112,5 @@ PYTHONPATH=src:. .venv/bin/python -m evals.run_retrieval --sweep
 ## Limitations
 
 Small eval set (may overfit the threshold), no reranker, exact-match caching only
-(a paraphrase is a cache miss), no streaming, no answer-faithfulness eval yet, English only.
+(a paraphrase is a cache miss), no streaming,
+answer eval is a first reading (20 questions; numbers in words aren't checked), English only.

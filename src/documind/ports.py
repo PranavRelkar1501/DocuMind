@@ -25,9 +25,12 @@ class LLM(Protocol):
 class LLMUnavailable(Exception):
     """The model can't answer right now (rate limit, outage, timeout)."""
 
-    def __init__(self, message: str, retry_after: int | None = None) -> None:
+    def __init__(
+        self, message: str, retry_after: int | None = None, *, transient: bool = False
+    ) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+        self.transient = transient  # worth retrying (timeout, 5xx, rate limit)
 
 
 class DocumentSource(Protocol):
