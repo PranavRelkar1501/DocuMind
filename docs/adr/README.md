@@ -10,3 +10,4 @@
 | [0006](0006-redis-answer-cache-and-rate-limit.md) | Redis answer cache with generation keys, fixed-window rate limit, fail open |
 | [0007](0007-opentelemetry-tracing.md) | OpenTelemetry tracing via standard `OTEL_*` variables; Jaeger for development |
 | [0008](0008-answer-faithfulness-eval.md) | Answer-faithfulness eval: deterministic checks, in-domain traps, no LLM judge |
+| [0009](0009-aws-with-terraform.md) | AWS with Terraform: Fargate, RDS, no NAT, write-only secrets, tested offline |

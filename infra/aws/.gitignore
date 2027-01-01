@@ -1,0 +1,8 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Your own values (email, IP, bucket): never committed
+terraform.tfvars
+backend.hcl

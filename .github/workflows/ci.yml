@@ -94,6 +94,30 @@ jobs:
       - name: Score retrieval on the eval set (fails below target)
         run: python -m evals.run_retrieval --sweep | tee -a "$GITHUB_STEP_SUMMARY"
 
+  infra:
+    name: Terraform (offline tests, lint, security scan)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/aws
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install terraform, tflint, trivy (pinned, checksum-verified)
+        run: |
+          ../../scripts/install_infra_tools.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - name: Tests against a mocked AWS (no credentials, no cost)
+        run: terraform test
+      - name: TFLint (AWS ruleset)
+        run: tflint --init && tflint --recursive
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # tflint --init downloads the ruleset from GitHub
+      - name: Trivy (every accepted finding is annotated in the code)
+        run: trivy config --exit-code 1 .
+
   image:
     name: Docker image
     runs-on: ubuntu-latest
