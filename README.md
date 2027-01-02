@@ -83,6 +83,46 @@ call) and tagged with hits, similarity, cache hit and token counts. Set
 http://127.0.0.1:16686. Any OTLP backend works
 ([ADR-0007](docs/adr/0007-opentelemetry-tracing.md)).
 
+## Deploy to AWS (Terraform)
+
+`infra/aws/` puts DocuMind on **ECS Fargate** behind a load balancer, with
+**RDS PostgreSQL** (pgvector) in private subnets and secrets in SSM
+([ADR-0009](docs/adr/0009-aws-with-terraform.md)). Designed to deploy for a
+demo and destroy the same day.
+
+**Tested without an AWS account**: `terraform test` runs against a mocked
+AWS provider (no credentials, no cost) and checks what must stay true: the
+database is private, encrypted and reachable only from the app; the task can
+read exactly its three secrets and nothing else; secrets reach the container
+only by reference; the load balancer admits only `allowed_cidrs`, and
+`0.0.0.0/0` is refused unless asked for. Each test was shown to fail when
+its property was broken. TFLint and Trivy run clean; every accepted Trivy
+finding is explained where it is ignored.
+
+```bash
+cd infra/aws
+terraform init -backend=false && terraform test   # 11 tests, offline
+tflint --init && tflint --recursive
+trivy config .
+```
+
+**No secret is stored in the Terraform state**: passwords are *ephemeral*
+random values written through *write-only* arguments (`password_wo`,
+`value_wo`); the Gemini key is written to SSM by you, never by Terraform.
+
+Deploying (needs an AWS account; the budget alarm is created with everything else):
+
+```bash
+cp terraform.tfvars.example terraform.tfvars   # your IP, your email
+cp backend.hcl.example backend.hcl             # the state bucket
+terraform init -backend-config=backend.hcl
+aws ssm put-parameter --type SecureString --name /documind/demo/gemini_api_key --value "$KEY"
+terraform apply -target=module.app.aws_ecr_repository.this   # then push the image, tagged with the git SHA
+terraform apply -var image_tag=$(git rev-parse --short HEAD)
+eval "$(terraform output -raw migrate_command)"               # migrations as a one-off task
+terraform destroy                                             # the same day
+```
+
 ## API
 
 | Method | Path | |

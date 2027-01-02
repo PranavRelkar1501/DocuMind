@@ -1,0 +1,4 @@
+# Copy to backend.hcl (gitignored): terraform init -backend-config=backend.hcl
+bucket = "documind-tfstate-<account-id>" # created once, see README
+key    = "demo/terraform.tfstate"
+region = "eu-west-1"
