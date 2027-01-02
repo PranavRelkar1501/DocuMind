@@ -39,13 +39,16 @@ right document, every sentence cited, no invented citations, every number
 found in a cited source; and refuses off-topic questions and **traps**
 (in-domain questions the docs don't answer, worded to pull in near-misses).
 
-| answered + right source + fully cited + grounded | off-topic refused | traps refused |
-|---|---|---|
-| 10/10 | 5/5 | 5/5 |
+| answered (right source, fully cited) | invented numbers or citations | off-topic refused | traps refused |
+|---|---|---|---|
+| 21/22 | 0 | 10/10 | 10/10 |
 
-The traps all passed the relevance gate: the model's refusal is the only
-defence there, which is why this eval exists. First reading on
-gemini-3-flash-preview; the free tier's 20 requests a day spread it over days.
+All 22 answerable questions over two runs on gemini-3-flash-preview (the
+free tier's 20 requests a day spread it over days). The one miss was a
+false refusal: retrieval returned the right document but not the section
+with the answer, so the model correctly said it didn't know. The traps all
+passed the relevance gate: the model's refusal is the only defence there,
+which is why this eval exists.
 
 ## Run it
 
