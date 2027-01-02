@@ -42,9 +42,33 @@ part.
 | traps refused | 5/5 (**all 5 passed the gate**: the model refused) |
 
 16 LLM calls, 21k tokens; 2 questions got no answer (per-minute quota), not
-scored. The other 10 answerable questions run next (`--start 10`).
+scored; they were rerun in the second run below.
 
-## What it showed
+### Second run (2027-01-02, gemini-3-flash-preview, answerable 10-21)
+
+| Check | Result |
+|---|---|
+| answerable: answered, right source, fully cited | 11/12 each |
+| answerable: no invented, grounded | 12/12 each |
+| off-topic refused | 5/5 (4 by the gate, 1 by the model) |
+| traps refused | 5/5 (again all 5 past the gate) |
+
+18 LLM calls, 25k tokens, no answer lost to quota. **Both runs together:
+all 22 answerable questions scored, 21/22 answered; 0 invented numbers or
+citations; 10/10 off-topic and 10/10 traps refused.**
+
+The one miss was a false refusal, not a hallucination: *"How do I bring the
+whole stack up and shut it down again?"* The answer is a command table in
+`demo.md` ("Start", "Stop and remove"), but the five chunks retrieved were
+other parts of `demo.md` (breaking things, restarting the daemon). Given
+those, "I don't know" was the grounded reply. Two things follow:
+
+- **The retrieval metric is document-level** (ADR 0003): this question
+  counts as a hit because `demo.md` came back, though the chunk with the
+  answer didn't. Chunk-level relevance labels would catch it; that's the
+  next retrieval improvement, not done here.
+- The question and the doc use different words ("bring up / shut down" vs
+  "Start / Stop"), the case a reranker or query rewriting helps with.
 
 - **The relevance gate does not stop in-domain traps.** All five reached the
   model, because retrieval did find related text. The prompt's "reply
