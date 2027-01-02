@@ -111,6 +111,12 @@ jobs:
       - run: terraform validate
       - name: Tests against a mocked AWS (no credentials, no cost)
         run: terraform test
+      - name: Bootstrap (deploy role, state bucket) tests
+        working-directory: infra/aws/bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+          terraform test
       - name: TFLint (AWS ruleset)
         run: tflint --init && tflint --recursive
         env:

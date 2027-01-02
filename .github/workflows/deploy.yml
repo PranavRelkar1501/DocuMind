@@ -1,0 +1,111 @@
+name: Deploy to AWS
+
+# Manual only. Needs the one-time bootstrap (infra/aws/bootstrap) and, in
+# Settings > Environments > aws-demo: variables AWS_DEPLOY_ROLE_ARN,
+# TF_STATE_BUCKET, AWS_REGION, ALLOWED_CIDRS (JSON list) and secret
+# BUDGET_EMAIL. See README "Deploy to AWS".
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: plan shows the changes; apply deploys this commit; destroy removes everything
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+
+permissions: {}
+
+concurrency:
+  group: deploy-aws # never two applies against the same state
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    environment: aws-demo # the only identity the AWS role trusts; can require a reviewer
+    permissions:
+      id-token: write # ask GitHub for the OIDC token AWS exchanges for 1-hour credentials
+      contents: read
+    defaults:
+      run:
+        working-directory: infra/aws
+    env:
+      ACTION: ${{ inputs.action }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_IN_AUTOMATION: "1"
+      TF_INPUT: "0"
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_allowed_cidrs: ${{ vars.ALLOWED_CIDRS }}
+      TF_VAR_budget_email: ${{ secrets.BUDGET_EMAIL }}
+      TF_VAR_image_tag: ${{ github.sha }} # ECR tags are immutable: one tag, one image
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: documind-${{ inputs.action }}-${{ github.run_id }}
+
+      - name: Install terraform, tflint, trivy (pinned, checksum-verified)
+        run: |
+          ../../scripts/install_infra_tools.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: terraform init (remote state, S3 lock file)
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: >-
+          terraform init
+          -backend-config="bucket=$BUCKET"
+          -backend-config="key=demo/terraform.tfstate"
+          -backend-config="region=$AWS_REGION"
+
+      - name: Build and push the image (tagged with the commit)
+        if: inputs.action == 'apply'
+        run: |
+          terraform apply -auto-approve -target=module.app.aws_ecr_repository.this
+          repo="$(terraform output -raw ecr_repository_url)"
+          if aws ecr describe-images --repository-name "${repo#*/}" --image-ids "imageTag=$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "image $GITHUB_SHA already pushed"
+          else
+            aws ecr get-login-password | docker login --username AWS --password-stdin "${repo%%/*}"
+            docker build -t "$repo:$GITHUB_SHA" ../..
+            docker push "$repo:$GITHUB_SHA"
+          fi
+
+      - name: terraform plan
+        run: |
+          if [ "$ACTION" = destroy ]; then flag=-destroy; else flag=""; fi
+          terraform plan ${flag:+"$flag"} -out=tfplan -no-color | tee plan.txt
+          { echo '### Plan'; echo '```'; grep -E '^Plan:|No changes' plan.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform apply (the exact plan above)
+        if: inputs.action != 'plan'
+        run: terraform apply -no-color tfplan
+
+      - name: Run migrations as a one-off task, and fail if they fail
+        if: inputs.action == 'apply'
+        # Runs after the new version starts, so migrations must stay backward
+        # compatible (add first, remove in a later release).
+        run: |
+          task="$(eval "$(terraform output -raw migrate_command) --query 'tasks[0].taskArn' --output text")"
+          cluster="$(terraform output -raw cluster)"
+          aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$task"
+          code="$(aws ecs describe-tasks --cluster "$cluster" --tasks "$task" --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "migrations exit code: $code"
+          test "$code" = 0
+
+      - name: Where it is
+        if: inputs.action == 'apply'
+        run: |
+          url="$(terraform output -raw url)"
+          echo "### Deployed $GITHUB_SHA: $url" >> "$GITHUB_STEP_SUMMARY"
+          for _ in $(seq 1 30); do
+            curl -fsS --max-time 5 "$url/healthz" && exit 0
+            sleep 10
+          done
+          echo "::error::$url/healthz did not answer within 5 minutes"; exit 1
