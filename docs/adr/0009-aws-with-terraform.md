@@ -42,6 +42,37 @@ can reach it, the execution role reads only its own parameters, no
 password in the state) and each was shown to fail when broken. TFLint and
 Trivy check the rest.
 
+## Deploying from CI (step 2)
+
+- **OIDC, not access keys.** The workflow asks GitHub for a signed token;
+  AWS exchanges it for 1-hour credentials. Nothing long-lived to leak or
+  rotate. The role's trust policy matches the token's `sub` exactly:
+  `repo:<owner>/DocuMind:environment:aws-demo`. A fork, another repository,
+  or a job without that environment (which can require a reviewer) gets
+  nothing. `StringLike` with `repo:<owner>/*` is the common mistake; a test
+  refuses it.
+- **The deploy role is broad by service, narrow by scope.** Terraform must
+  create networks, databases and roles, so least privilege by action list
+  would be a long, brittle policy. Instead: service-wide actions only in the
+  deploy region; IAM only on `documind-*` roles, passable only to ECS tasks;
+  no users, access keys or managed-policy attachment. The role is named
+  `github-deploy-documind`, outside `documind-*`, so it can't widen itself.
+  A permissions boundary would be the next step for a shared account.
+- **Bootstrap is separate and local.** The state bucket and the deploy role
+  can't be created by the workflow that needs them. A small configuration,
+  applied once by a human, creates them; its own state is local, holds no
+  secret, and every resource in it can be re-imported.
+- **Plan, then apply that plan.** `apply` applies the saved plan file, so what
+  runs is what was planned in the same job. `concurrency` stops two deploys
+  racing on the state (the S3 lock file backs that up).
+- **Migrations run after the new version starts**, as a one-off task whose
+  exit code fails the job. That's only safe if migrations stay backward
+  compatible: add in one release, remove in a later one (expand/contract).
+- **Scanners miss things.** Trivy didn't flag the deploy role's `ec2:*` on
+  `Resource: "*"`; it doesn't evaluate the policy built in `locals`. The
+  test that holds it to one region does. Scan and test; neither replaces
+  the other.
+
 ## Consequences
 
 - HTTP only, restricted to your IP, until there is a domain.

@@ -113,18 +113,29 @@ trivy config .
 random values written through *write-only* arguments (`password_wo`,
 `value_wo`); the Gemini key is written to SSM by you, never by Terraform.
 
-Deploying (needs an AWS account; the budget alarm is created with everything else):
+Deploying needs an AWS account. It is done **from GitHub, with no AWS keys
+stored anywhere**: the workflow gets 1-hour credentials through OIDC, and the
+role trusts only this repository's `aws-demo` environment.
 
 ```bash
-cp terraform.tfvars.example terraform.tfvars   # your IP, your email
-cp backend.hcl.example backend.hcl             # the state bucket
-terraform init -backend-config=backend.hcl
-aws ssm put-parameter --type SecureString --name /documind/demo/gemini_api_key --value "$KEY"
-terraform apply -target=module.app.aws_ecr_repository.this   # then push the image, tagged with the git SHA
-terraform apply -var image_tag=$(git rev-parse --short HEAD)
-eval "$(terraform output -raw migrate_command)"               # migrations as a one-off task
-terraform destroy                                             # the same day
+# once, with admin rights, from your laptop: state bucket, OIDC provider, deploy role
+cd infra/aws/bootstrap
+terraform init && terraform apply -var github_repository=<owner>/DocuMind
+terraform output    # copy into Settings > Environments > aws-demo > variables
+
+# once: the Gemini key goes to SSM, never through Terraform or GitHub
+read -rs KEY && aws ssm put-parameter --type SecureString \
+  --name /documind/demo/gemini_api_key --value "$KEY"
 ```
+
+In the `aws-demo` environment also set `ALLOWED_CIDRS` (e.g.
+`["203.0.113.7/32"]`) and the secret `BUDGET_EMAIL`. Then run **Actions >
+Deploy to AWS** with `plan`, then `apply` (builds and pushes the image
+tagged with the commit, applies the reviewed plan, runs migrations as a
+one-off task and fails if they fail, waits for `/healthz`), and `destroy`
+the same day. The bootstrap is tested offline too: only this repo's
+environment can assume the role, and the role can't create users or keys,
+edit its own permissions, or act outside its region.
 
 ## API
 
